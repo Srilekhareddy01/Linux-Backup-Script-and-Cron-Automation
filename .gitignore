@@ -1,0 +1,5 @@
+﻿# Generated backup archives and logs are runtime data, not source files.
+backups/*
+!backups/.gitkeep
+logs/*
+!logs/.gitkeep

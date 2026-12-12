@@ -1,23 +1,28 @@
-# Linux Backup Script and Cron Automation
+﻿# Linux Backup Script and Cron Automation
 
-A beginner DevOps project that uses Bash to create compressed backups of a directory, record activity in a log, report disk usage, and remove old backup archives. Cron can run the script automatically on a schedule.
+A beginner DevOps project that uses Bash to create compressed backups of a directory, log activity, report disk usage, and remove old backup archives. Cron can run the script automatically.
 
-## What this project does
+## Project structure
 
-- Archives files from `~/devops-lab/data` into timestamped `.tar.gz` files in `~/backups`.
-- Writes success and error messages to `~/devops-lab/logs/backup.log`.
-- Reports the disk usage of the backup location in the log.
-- Deletes matching backup archives older than seven days.
-- Can be scheduled with cron.
+```text
+linux-backup-cron/
+├── .gitignore
+├── README.md
+├── backups/                 # Generated archives (ignored by Git)
+├── data/
+│   └── sample.txt           # Example source file
+├── logs/                    # Generated logs (ignored by Git)
+└── scripts/
+    └── backup.sh
+```
 
 ## Requirements
 
 - Ubuntu Server or another Linux distribution
-- Bash
-- `tar` and `find`
-- `cron` (for scheduled runs)
+- Bash, `tar`, and `find`
+- `cron` for scheduled runs
 
-On Ubuntu, install cron with:
+Install and start cron on Ubuntu:
 
 ```bash
 sudo apt update
@@ -25,128 +30,90 @@ sudo apt install cron -y
 sudo systemctl enable --now cron
 ```
 
-## Setup
+## Run the backup
 
-Create the practice directories and a sample file:
+Clone or copy this project to the Linux VM, then enter its directory:
 
 ```bash
-mkdir -p ~/devops-lab/data ~/devops-lab/logs ~/backups
-echo "First practice file" > ~/devops-lab/data/notes.txt
+cd linux-backup-cron
+chmod +x scripts/backup.sh
+./scripts/backup.sh
 ```
 
-Save the script as `~/devops-lab/backup.sh`:
+The script stores timestamped compressed archives in `backups/`, logs in `logs/backup.log`, and backs up files from `data/`. It retains the most recent seven days of matching archives.
+
+## Verify it
+
+List generated archives:
 
 ```bash
-#!/usr/bin/env bash
-set -Eeuo pipefail
-
-SOURCE_DIR="$HOME/devops-lab/data"
-BACKUP_DIR="$HOME/backups"
-LOG_DIR="$HOME/devops-lab/logs"
-LOG_FILE="$LOG_DIR/backup.log"
-RETENTION_DAYS=7
-
-mkdir -p "$BACKUP_DIR" "$LOG_DIR"
-
-log() {
-    printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG_FILE"
-}
-
-if [[ ! -d "$SOURCE_DIR" ]]; then
-    log "ERROR: Source directory not found: $SOURCE_DIR"
-    exit 1
-fi
-
-ARCHIVE="$BACKUP_DIR/data-$(date '+%Y%m%d-%H%M%S').tar.gz"
-
-if tar -czf "$ARCHIVE" -C "$SOURCE_DIR" .; then
-    log "SUCCESS: Created $ARCHIVE"
-else
-    log "ERROR: Backup failed"
-    exit 1
-fi
-
-find "$BACKUP_DIR" -type f -name 'data-*.tar.gz' \\
-    -mtime "+$RETENTION_DAYS" -delete
-
-log "INFO: Disk usage: $(df -h "$BACKUP_DIR" | tail -n 1)"
+ls -lh backups/
 ```
 
-Make it executable and run it once:
+Inspect the newest archive:
 
 ```bash
-chmod +x ~/devops-lab/backup.sh
-~/devops-lab/backup.sh
+tar -tzf "$(ls -1t backups/data-*.tar.gz | head -n 1)"
 ```
 
-## Verify a backup
-
-List the archives and view the latest archive's contents:
+View the log:
 
 ```bash
-ls -lh ~/backups
-tar -tzf "$(ls -1t ~/backups/data-*.tar.gz | head -n 1)"
+cat logs/backup.log
 ```
 
-Read the log:
+Add another source file and run the script again:
 
 ```bash
-cat ~/devops-lab/logs/backup.log
+echo "A second practice file" > data/todo.txt
+./scripts/backup.sh
 ```
 
 ## Schedule with cron
 
-Edit the current user's crontab:
+From the project directory, get its absolute path:
+
+```bash
+pwd
+```
+
+Edit your user crontab:
 
 ```bash
 crontab -e
 ```
 
-Run the backup every day at 8:00 PM (the VM's local time):
+Add a daily run at 8:00 PM, replacing `/absolute/path/to/linux-backup-cron` with the path printed by `pwd`:
 
 ```cron
-0 20 * * * /home/YOUR_USERNAME/devops-lab/backup.sh
+0 20 * * * /absolute/path/to/linux-backup-cron/scripts/backup.sh
 ```
 
-Replace `YOUR_USERNAME` with the Linux account name shown by `whoami`. View the saved schedule with:
+For a short test, temporarily use this line to run every minute:
+
+```cron
+* * * * * /absolute/path/to/linux-backup-cron/scripts/backup.sh
+```
+
+After the test, edit the crontab and remove that line or replace it with the daily schedule. Cron will continue running an every-minute job until you remove or change it.
+
+View your current schedule with:
 
 ```bash
 crontab -l
-```
-
-For a short test, you can temporarily use this schedule to run it every minute:
-
-```cron
-* * * * * /home/YOUR_USERNAME/devops-lab/backup.sh
-```
-
-After testing, edit the crontab and remove that line or replace it with the daily schedule. Cron does not automatically stop an every-minute job after ten minutes.
-
-## Project structure
-
-```text
-~/devops-lab/
-├── backup.sh
-├── data/
-│   └── notes.txt
-└── logs/
-    └── backup.log
-
-~/backups/
-└── data-YYYYMMDD-HHMMSS.tar.gz
 ```
 
 ## Skills practiced
 
 - Linux files, directories, permissions, and disk usage
 - Bash variables, functions, conditionals, and error handling
-- Creating and inspecting compressed archives
-- Reading logs and checking command exit status
+- Compressed archives and retention cleanup
+- Logging and checking command results
 - Scheduling recurring tasks with cron
 
-## Possible improvements
+## Ideas to extend the project
 
-- Add a configurable disk-space warning threshold.
+- Warn when disk usage passes a chosen threshold.
+- Add a restore script and document a recovery test.
 - Send an alert when a backup fails.
 - Copy backups to a separate disk or remote storage.
-- Add a restore script and document a recovery test.
